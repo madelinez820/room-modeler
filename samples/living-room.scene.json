@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "units": "m",
+  "room": {
+    "width": 4.5,
+    "depth": 5.5,
+    "height": 2.7,
+    "floor": { "color": "#b8926a", "material": "oak" },
+    "wall": { "color": "#efe9df" }
+  },
+  "openings": [
+    { "id": "win1", "kind": "window", "wall": "north", "offset": 1.2, "width": 2.0, "height": 1.4, "sill": 0.9 },
+    { "id": "door1", "kind": "door", "wall": "south", "offset": 3.2, "width": 0.9, "height": 2.04, "sill": 0 }
+  ],
+  "furniture": [
+    { "id": "sofa1", "category": "sofa", "label": "grey 3-seat sofa", "size": { "w": 2.2, "d": 0.9, "h": 0.85 }, "position": { "x": 2.3, "z": 4.2 }, "rotation": 180, "color": "#6f7276" },
+    { "id": "coffee1", "category": "coffee_table", "label": "walnut coffee table", "size": { "w": 1.1, "d": 0.6, "h": 0.42 }, "position": { "x": 2.3, "z": 3.0 }, "rotation": 0, "color": "#5b3d2e" },
+    { "id": "chair1", "category": "armchair", "label": "mustard armchair", "size": { "w": 0.85, "d": 0.85, "h": 0.85 }, "position": { "x": 0.7, "z": 3.4 }, "rotation": 90, "color": "#c9a13b" },
+    { "id": "tvstand1", "category": "tv_stand", "label": "low oak tv stand", "size": { "w": 1.6, "d": 0.4, "h": 0.5 }, "position": { "x": 2.3, "z": 0.25 }, "rotation": 0, "color": "#a67c52" },
+    { "id": "tv1", "category": "tv", "label": "55 inch tv", "size": { "w": 1.23, "d": 0.06, "h": 0.71 }, "position": { "x": 2.3, "z": 0.25 }, "rotation": 0, "color": "#111111" },
+    { "id": "shelf1", "category": "bookshelf", "label": "white bookshelf", "size": { "w": 0.9, "d": 0.3, "h": 2.0 }, "position": { "x": 4.3, "z": 1.2 }, "rotation": 270, "color": "#f4f4f2" },
+    { "id": "rug1", "category": "rug", "label": "cream wool rug", "size": { "w": 2.4, "d": 1.7, "h": 0.01 }, "position": { "x": 2.3, "z": 3.2 }, "rotation": 0, "color": "#ded3c0" },
+    { "id": "lamp1", "category": "lamp_floor", "label": "brass floor lamp", "size": { "w": 0.35, "d": 0.35, "h": 1.6 }, "position": { "x": 3.9, "z": 4.6 }, "rotation": 0, "color": "#b9974a" },
+    { "id": "plant1", "category": "plant", "label": "fiddle-leaf fig", "size": { "w": 0.5, "d": 0.5, "h": 1.5 }, "position": { "x": 0.4, "z": 0.5 }, "rotation": 0, "color": "#3f7a3a" }
+  ],
+  "lights": [
+    { "id": "light_ceiling", "kind": "pendant", "position": { "x": 2.25, "y": 2.3, "z": 2.75 }, "on": true },
+    { "id": "light_floor", "kind": "floor", "position": { "x": 3.9, "y": 1.5, "z": 4.6 }, "on": false }
+  ],
+  "camera": {
+    "position": { "x": 4.2, "y": 1.5, "z": 5.2 },
+    "target": { "x": 1.8, "y": 1.0, "z": 1.5 },
+    "fov": 60
+  },
+  "notes": ["Hand-written sample scene for offline development."]
+}

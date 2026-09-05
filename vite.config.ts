@@ -1,0 +1,14 @@
+import { defineConfig } from "vite";
+
+export default defineConfig({
+  root: "client",
+  publicDir: "../public",
+  build: { outDir: "../dist", emptyOutDir: true },
+  server: {
+    port: 5173,
+    proxy: {
+      "/api": "http://localhost:3001",
+      "/data": "http://localhost:3001",
+    },
+  },
+});
