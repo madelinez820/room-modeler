@@ -29,6 +29,10 @@ Restart `npm run dev` after editing `.env` (it is read once at startup). Without
 6. **Render this layout** – once the room is textured, uses *placement mode*: the empty-room photo + a flat labelled mockup + background-stripped crops of your actual furniture go to **Nano Banana Pro** ($0.15) with "place these pieces as arranged here" plus a list of what moved. Before texturing it falls back to editing the original photo with Nano Banana 2 ($0.08). Results land in the gallery and in `data/renders/` beside the snapshot, prompt, request and crops used.
 7. **Generate 3D for detected items** – crops each detected item from the photo and turns it into a GLB (cached in `data/models/`), replacing the placeholder.
 
+## Walkthrough video
+
+Under **Walkthrough video**, pick one of your renders and click **Make walkthrough**. The server chains four image-to-video clips (Kling 2.6 Pro on fal, audio off): each clip starts on the previous clip's last frame and the final clip ends back on the render, so the camera pushes in, pans to the window, glides past the wall and pulls back to where it started. Clips are crossfaded, graded and encoded with ffmpeg (`data/videos/<job>/walkthrough.mp4`, with `shots.json` beside it). 20 s ≈ $1.40, 40 s ≈ $2.80; a job takes 4–8 minutes and the panel shows clip progress. Requires `ffmpeg`/`ffprobe` on PATH.
+
 ## Config (`.env`)
 
 | Var | Default | Notes |
@@ -42,6 +46,7 @@ Restart `npm run dev` after editing `.env` (it is read once at startup). Without
 | `MESH_MODEL` | `fal-ai/hunyuan3d/v2/mini` | input field `input_image_url`; check the field name before switching to a Pro endpoint |
 | `MESH_TEXTURED` | `true` | textured mesh costs ~3× a white mesh |
 | `TEXT_MESH_MODEL` | `fal-ai/hunyuan-3d/v3.1/pro/text-to-3d` | |
+| `VIDEO_MODEL` | `fal-ai/kling-video/v2.6/pro/image-to-video` | `…/v2.5-turbo/pro/image-to-video` also supported |
 
 Measured on a real room: analysis $0.28 (69 s) · erase $0.16 (2 × 45 s, once) · textured 3D item $0.30 (5 min queue) · render $0.08 (12 s). Whole session so far: $1.90. Every call is logged as `[cost] …` in the server console and appended to `data/cost.jsonl`; `GET /api/health` shows the running total.
 

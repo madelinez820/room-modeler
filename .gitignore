@@ -10,3 +10,5 @@ public/samples/*.jpg
 /*.jpeg
 /*.png
 /*.heic
+/*.avif
+/*.webp

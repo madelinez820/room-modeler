@@ -2,6 +2,7 @@ import { SceneSchema, type Scene, type Furniture } from "../../shared/scene";
 
 export interface Layout { name: string; scene: Scene; savedAt: number }
 export interface RenderEntry { url: string; layout: string; at: number; prompt?: string }
+export interface VideoEntry { url: string; layout: string; at: number; source: string; costUsd?: number }
 export interface Project {
   photo?: string;          // JPEG data URL, downscaled
   photoEmpty?: string;     // the photo with furniture erased (for shell textures)
@@ -10,6 +11,7 @@ export interface Project {
   current: Scene;          // what the editor shows
   layouts: Layout[];
   renders: RenderEntry[];
+  videos: VideoEntry[];
 }
 
 export type StoreEvent = "scene" | "transform" | "selection" | "project";
@@ -26,7 +28,7 @@ export const EMPTY_SCENE: Scene = {
 };
 
 export class Store {
-  project: Project = { current: structuredClone(EMPTY_SCENE), layouts: [], renders: [] };
+  project: Project = { current: structuredClone(EMPTY_SCENE), layouts: [], renders: [], videos: [] };
   selectedId: string | null = null;
   photoView = false;
   private handlers = new Map<StoreEvent, Set<Handler>>();
@@ -51,7 +53,7 @@ export class Store {
       const p = JSON.parse(raw) as Project;
       const cur = SceneSchema.safeParse(p.current);
       if (!cur.success) return;
-      this.project = { ...p, current: cur.data, layouts: p.layouts ?? [], renders: p.renders ?? [] };
+      this.project = { ...p, current: cur.data, layouts: p.layouts ?? [], renders: p.renders ?? [], videos: p.videos ?? [] };
     } catch { /* corrupt or unavailable storage: start fresh */ }
   }
   private save() {
@@ -149,8 +151,13 @@ export class Store {
     this.save();
     this.emit("project");
   }
+  addVideo(entry: VideoEntry) {
+    this.project.videos.unshift(entry);
+    this.save();
+    this.emit("project");
+  }
   clear() {
-    this.project = { current: structuredClone(EMPTY_SCENE), layouts: [], renders: [] };
+    this.project = { current: structuredClone(EMPTY_SCENE), layouts: [], renders: [], videos: [] };
     this.select(null);
     this.save();
     this.emit("scene");

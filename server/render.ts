@@ -17,11 +17,13 @@ export const RENDER_MODELS: Record<string, number> = {
 };
 
 /** Per-family input shapes: Nano Banana and GPT Image take different size/quality fields. */
-function editInput(model: string, prompt: string, imageUrls: string[]): Record<string, unknown> {
+const ASPECTS = new Set(["21:9", "16:9", "3:2", "4:3", "5:4", "1:1", "4:5", "3:4", "2:3", "9:16"]);
+function editInput(model: string, prompt: string, imageUrls: string[], aspect?: string): Record<string, unknown> {
   if (model.startsWith("openai/gpt-image")) {
     return { prompt, image_urls: imageUrls, image_size: "auto", quality: "high", num_images: 1, output_format: "jpeg" };
   }
-  return { prompt, image_urls: imageUrls, num_images: 1, output_format: "jpeg", aspect_ratio: "auto", resolution: RESOLUTION };
+  // "auto" let the model pick a portrait frame for a landscape photo; pin the photo's own ratio when known.
+  return { prompt, image_urls: imageUrls, num_images: 1, output_format: "jpeg", aspect_ratio: aspect && ASPECTS.has(aspect) ? aspect : "auto", resolution: RESOLUTION };
 }
 const RESOLUTION = (process.env.RENDER_RESOLUTION ?? "1K") as "0.5K" | "1K" | "2K" | "4K";
 const PRICE_1K = 0.08;
@@ -35,6 +37,7 @@ export interface RenderInput {
   photoEmpty?: string; // furniture-erased photo; when present, items are placed into it instead of editing the original
   crops?: { label: string; image: string }[]; // appearance references cut from the original photo
   partial?: string[];  // items only partly inside the frame — tell the model they are cut off by the edge
+  aspect?: string;     // output aspect label ("3:2", "16:9", …); defaults to auto
   order?: "photo-first" | "mockup-first";
   model?: string;     // must be a key of RENDER_MODELS
   lightsOn: string[];
@@ -71,7 +74,7 @@ export async function renderLayout(req: RenderInput): Promise<{ url: string; pro
     prompt = buildPrompt(scene, detected, req, order);
     imageUrls = order === "photo-first" ? [photoUrl, shotUrl] : [shotUrl, photoUrl];
   }
-  const out = await runFal<EditOutput>(model, editInput(model, prompt, imageUrls));
+  const out = await runFal<EditOutput>(model, editInput(model, prompt, imageUrls, req.aspect));
   const image = out.images?.[0];
   if (!image?.url) throw new Error("render returned no image");
   const stamp = `${Date.now()}-${sha256(prompt).slice(0, 8)}`;

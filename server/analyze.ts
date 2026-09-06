@@ -7,6 +7,12 @@ import { logTokenCost } from "./cost";
 export const ANALYZE_MODEL = process.env.ANALYZE_MODEL ?? "claude-fable-5-1";
 export type ImageMediaType = "image/jpeg" | "image/png" | "image/webp" | "image/gif";
 
+/** Anthropic client that adds the workspace header when the key is not workspace-scoped. */
+export function anthropicClient(): Anthropic {
+  const workspace = process.env.ANTHROPIC_WORKSPACE_ID?.trim();
+  return new Anthropic(workspace ? { defaultHeaders: { "anthropic-workspace-id": workspace } } : {});
+}
+
 export function hasAnthropicKey(): boolean {
   return Boolean(process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN);
 }
@@ -14,7 +20,7 @@ export function hasAnthropicKey(): boolean {
 export async function analyzePhoto(image: Buffer, mediaType: ImageMediaType, hint: string): Promise<DetectedScene> {
   // Keys that aren't scoped to a workspace must name one per request.
   const workspace = process.env.ANTHROPIC_WORKSPACE_ID;
-  const client = new Anthropic(workspace ? { defaultHeaders: { "anthropic-workspace-id": workspace } } : {});
+  const client = anthropicClient();
   const format = zodOutputFormat(DetectedSceneSchema);
   // Fable / Opus 5 accept server-side refusal fallbacks; thinking is omitted (always on for Fable, adaptive by default on Opus 5).
   const withFallbacks = /^claude-(fable|mythos|opus-5)/.test(ANALYZE_MODEL);

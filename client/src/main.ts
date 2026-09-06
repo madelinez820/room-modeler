@@ -154,6 +154,20 @@ const panel = mountPanel(panelEl, {
     frameCamera();
   },
   refitCamera,
+  async makeVideo(sourceUrl, opts, onProgress) {
+    const image = await api.urlToDataUrl(sourceUrl);
+    const layout = store.project.layouts.at(-1)?.name ?? "current";
+    const { jobId, clipCount } = await api.startVideo(image, { ...opts, layout });
+    const t0 = Date.now();
+    for (;;) {
+      await new Promise((r) => setTimeout(r, 3000));
+      const job = await api.videoStatus(jobId);
+      const elapsed = Math.round((Date.now() - t0) / 1000);
+      onProgress(`Walkthrough: ${job.step} of ${clipCount} clips · ${Math.floor(elapsed / 60)}:${String(elapsed % 60).padStart(2, "0")}`);
+      if (job.status === "done" && job.url) { store.addVideo({ url: job.url, layout, at: Date.now(), source: sourceUrl, costUsd: job.costUsd }); return; }
+      if (job.status === "error") throw new Error(job.error ?? "video job failed");
+    }
+  },
   async render(style, model) {
     const { photo } = store.project;
     if (!photo) throw new Error("upload and analyze a photo first");
@@ -173,7 +187,8 @@ const panel = mountPanel(panelEl, {
     const sceneForRender = { ...store.scene, furniture: store.scene.furniture.filter((f) => !dropped.has(f.id)) };
     const cropsForRender = crops.filter((c) => !hidden.some((h) => h.label === c.label));
     const partial = framing.filter((f) => f.coverage >= 0.15 && f.coverage < 0.7).map((f) => `${f.label} (${Math.round(f.coverage * 100)}% in frame)`);
-    const res = await api.renderLayout({ photo, snapshot: shot, scene: sceneForRender, detected: store.project.detected, photoEmpty: store.project.photoEmpty, crops: cropsForRender, partial, lightsOn, lightsOff, style: style || undefined, layout: layoutName, model });
+    const img = await loadImage(photo);
+    const res = await api.renderLayout({ photo, snapshot: shot, scene: sceneForRender, detected: store.project.detected, photoEmpty: store.project.photoEmpty, crops: cropsForRender, partial, aspect: nearestAspect(img.naturalWidth / img.naturalHeight), lightsOn, lightsOff, style: style || undefined, layout: layoutName, model });
     store.addRender({ url: res.url, layout: layoutName, at: Date.now(), prompt: res.prompt });
   },
   async meshAll() {
@@ -214,6 +229,12 @@ const panel = mountPanel(panelEl, {
     frameCamera();
   },
 });
+
+/** Closest aspect-ratio label the image model accepts, so the render keeps the photo's framing. */
+function nearestAspect(ratio: number): string {
+  const options: [string, number][] = [["21:9", 21 / 9], ["16:9", 16 / 9], ["3:2", 1.5], ["4:3", 4 / 3], ["5:4", 1.25], ["1:1", 1], ["4:5", 0.8], ["3:4", 0.75], ["2:3", 2 / 3], ["9:16", 9 / 16]];
+  return options.reduce((best, o) => (Math.abs(Math.log(o[1] / ratio)) < Math.abs(Math.log(best[1] / ratio)) ? o : best))[0];
+}
 
 /** How much of each item's 3D box projects inside the photo camera's frame (0..1). */
 async function frameCoverage(): Promise<{ id: string; label: string; coverage: number }[]> {

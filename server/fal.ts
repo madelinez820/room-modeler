@@ -15,10 +15,19 @@ function client() {
 /** Run a fal endpoint and return its output object. Endpoint ids are strings from env, so inputs/outputs are untyped here. */
 export async function runFal<T = Record<string, unknown>>(endpoint: string, input: Record<string, unknown>): Promise<T> {
   const started = Date.now();
-  const result = await client().subscribe(endpoint as never, {
-    input: input as never,
-    logs: false,
-  } as never);
+  let result: unknown;
+  try {
+    result = await client().subscribe(endpoint as never, {
+      input: input as never,
+      logs: false,
+    } as never);
+  } catch (err) {
+    // fal's ApiError carries the useful text in body.detail (e.g. "User is locked. Reason: TOP_UP.").
+    const e = err as { status?: number; body?: { detail?: unknown }; message?: string };
+    const detail = e?.body?.detail ? (typeof e.body.detail === "string" ? e.body.detail : JSON.stringify(e.body.detail)) : e?.message ?? String(err);
+    const hint = /locked|top.?up|balance/i.test(detail) ? " — fal balance exhausted, top up at fal.ai/dashboard/billing" : "";
+    throw Object.assign(new Error(`fal ${endpoint}: ${detail}${hint}`), { status: e?.status, body: e?.body });
+  }
   console.log(`[fal] ${endpoint} ${((Date.now() - started) / 1000).toFixed(1)}s`);
   return (result as { data: T }).data;
 }

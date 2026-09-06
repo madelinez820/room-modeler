@@ -10,6 +10,7 @@ import { DATA_DIR } from "./paths";
 import { hasFalKey } from "./fal";
 import { renderLayout, RENDER_MODEL } from "./render";
 import { meshFromImage, meshFromText, MESH_MODEL, TEXT_MESH_MODEL } from "./mesh";
+import { startVideoJob, getVideoJob, listVideos, VIDEO_MODEL } from "./video";
 import { eraseFurniture } from "./erase";
 
 const PORT = Number(process.env.PORT ?? 3001);
@@ -23,7 +24,7 @@ const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 25 
 const IMAGE_TYPES = new Set<ImageMediaType>(["image/jpeg", "image/png", "image/webp", "image/gif"]);
 
 app.get("/api/health", (_req, res) => {
-  res.json({ ok: true, anthropic: hasAnthropicKey(), fal: hasFalKey(), models: { analyze: ANALYZE_MODEL, render: RENDER_MODEL, mesh: MESH_MODEL, textMesh: TEXT_MESH_MODEL }, cost: costSummary() });
+  res.json({ ok: true, anthropic: hasAnthropicKey(), fal: hasFalKey(), models: { analyze: ANALYZE_MODEL, render: RENDER_MODEL, mesh: MESH_MODEL, textMesh: TEXT_MESH_MODEL, video: VIDEO_MODEL }, cost: costSummary() });
 });
 
 app.post("/api/analyze", upload.single("photo"), async (req, res) => {
@@ -53,6 +54,7 @@ app.post("/api/render", async (req, res) => {
       photo: b.photo, snapshot: b.snapshot, scene: b.scene, detected: b.detected,
       photoEmpty: typeof b.photoEmpty === "string" ? b.photoEmpty : undefined,
       partial: Array.isArray(b.partial) ? b.partial.map(String).slice(0, 10) : undefined,
+      aspect: typeof b.aspect === "string" ? b.aspect : undefined,
       crops: Array.isArray(b.crops) ? b.crops.filter((c: { label?: unknown; image?: unknown }) => typeof c?.label === "string" && typeof c?.image === "string") : undefined,
       order: b.order === "mockup-first" ? "mockup-first" : b.order === "photo-first" ? "photo-first" : undefined,
       model: typeof b.model === "string" ? b.model : undefined,
@@ -89,6 +91,27 @@ app.post("/api/erase", async (req, res) => {
     console.error(`[api] ${req.path} failed:`, messageFor(err));
     res.status(statusFor(err)).json({ error: messageFor(err) });
   }
+});
+
+app.post("/api/video", (req, res) => {
+  if (!hasFalKey()) { res.status(503).json({ error: NO_FAL }); return; }
+  const { image, clipCount, layout, finish } = req.body ?? {};
+  if (typeof image !== "string" || !image.startsWith("data:image/")) { res.status(400).json({ error: "image (data URL of a render) is required" }); return; }
+  if (!hasAnthropicKey()) { res.status(503).json({ error: "ANTHROPIC_API_KEY is not set (the director step uses Claude)." }); return; }
+  const job = startVideoJob(image, {
+    clipCount: Number.isInteger(clipCount) ? Math.max(4, Math.min(6, clipCount)) : undefined,
+    layout: typeof layout === "string" ? layout : undefined,
+    finish: finish === "topaz" ? "topaz" : "none",
+  });
+  res.json({ jobId: job.id, clipCount: job.clipCount });
+});
+
+app.get("/api/videos", (_req, res) => { res.json(listVideos()); });
+
+app.get("/api/video/:id", (req, res) => {
+  const job = getVideoJob(String(req.params.id));
+  if (!job) { res.status(404).json({ error: "unknown job" }); return; }
+  res.json(job);
 });
 
 app.post("/api/mesh", async (req, res) => {

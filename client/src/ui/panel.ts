@@ -2,6 +2,7 @@ import { CATEGORIES, DEFAULT_SIZE, SceneSchema, type Category, type Furniture } 
 import { store } from "../state";
 import { h } from "../util/dom";
 import { downscaleImage } from "../util/image";
+import { listVideos } from "../api";
 
 export interface PanelActions {
   analyze(): Promise<void>;
@@ -18,6 +19,7 @@ export interface PanelActions {
   setTextured(on: boolean): void;
   texturedOn(): boolean;
   refitCamera(): Promise<string>;
+  makeVideo(sourceUrl: string, opts: { clipCount: number; finish: "none" | "topaz" }, onProgress: (msg: string) => void): Promise<void>;
   labelsOn(): boolean;
   frameCamera(): void;
   loadSample(): Promise<void>;
@@ -56,6 +58,7 @@ export function mountPanel(el: HTMLElement, actions: PanelActions) {
       lightsSection(),
       layoutsSection(),
       renderSection(),
+      videoSection(),
       notesSection(s.notes),
       dataSection(),
     ].filter((n): n is HTMLElement => n !== null));
@@ -242,6 +245,42 @@ export function mountPanel(el: HTMLElement, actions: PanelActions) {
       h("div", { class: "row" }, h("label", {}, "model"), model),
       h("div", { class: "row" }, h("button", { class: "primary", disabled: busy || !store.project.photo, onclick: () => run("Render", () => actions.render(style.value, renderModel || undefined)) }, "Render this layout")),
       renders.length ? h("div", { class: "gallery" }, ...renders.map((r) => h("img", { src: r.url, title: `${r.layout} · ${new Date(r.at).toLocaleString()}`, onclick: () => window.open(r.url, "_blank") }))) : null,
+    );
+  }
+
+  let videoSource: string | null = null;
+  let serverVideos: { url: string; at: number; layout: string; source?: string }[] = [];
+  listVideos().then((v) => { serverVideos = v; render(); }).catch(() => { /* server offline */ });
+  function videoSection() {
+    const renders = store.project.renders;
+    const known = new Set(store.project.videos.map((v) => v.url));
+    const videos = [...store.project.videos, ...serverVideos.filter((v) => !known.has(v.url))].sort((a, b) => b.at - a.at);
+    if (!videoSource || !renders.some((r) => r.url === videoSource)) videoSource = renders[0]?.url ?? null;
+    const length = h("select", {},
+      h("option", { value: "6" }, "30 s · ad cut, 6 clips (~$2.50)"),
+      h("option", { value: "4" }, "20 s · 4 clips (~$1.80)"));
+    const topaz = h("input", { type: "checkbox" });
+    const picker = renders.length
+      ? h("div", { class: "gallery" }, ...renders.slice(0, 6).map((r) => {
+          const img = h("img", { src: r.url, title: `${r.layout} · ${new Date(r.at).toLocaleString()}`, class: r.url === videoSource ? "picked" : "" });
+          img.addEventListener("click", () => { videoSource = r.url; picker.querySelectorAll("img").forEach((i) => i.classList.toggle("picked", i === img)); });
+          return img;
+        }))
+      : h("div", { class: "muted small" }, "Render a layout first — the video is built from a render.");
+    return h("section", {},
+      h("h2", {}, "Walkthrough video"),
+      h("div", { class: "muted small" }, "Ad-style cut from the chosen render: the still is extended to 16:9, Claude picks the close-ups, then opener → object details → sweeping reveal, with film grade."),
+      picker,
+      h("div", { class: "row" }, length,
+        h("button", { class: "primary", disabled: busy || !videoSource, onclick: () => {
+          if (!videoSource) return;
+          run("Walkthrough", () => actions.makeVideo(videoSource!, { clipCount: Number(length.value), finish: topaz.checked ? "topaz" : "none" }, (m) => setStatus(m)));
+        } }, "Make walkthrough")),
+      h("div", { class: "row small" }, h("label", {}, topaz, " Topaz 4K / 48 fps finish (+$1): crisper edges, but can streak soft textures")),
+      ...videos.slice(0, 3).map((v) => h("div", {},
+        h("video", { src: v.url, controls: true, playsinline: true, style: "width:100%;border-radius:4px;border:1px solid var(--line);margin-top:6px" }),
+        h("div", { class: "row small muted" }, h("span", { style: "flex:1" }, `${v.layout} · ${new Date(v.at).toLocaleString()}`), h("a", { href: v.url, target: "_blank" }, "open")),
+      )),
     );
   }
 
