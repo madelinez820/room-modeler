@@ -8,7 +8,7 @@ import { analyzePhoto, hasAnthropicKey, ANALYZE_MODEL, type ImageMediaType } fro
 import { costSummary } from "./cost";
 import { DATA_DIR } from "./paths";
 import { hasFalKey } from "./fal";
-import { renderLayout, RENDER_MODEL } from "./render";
+import { renderLayout, RENDER_MODEL, pickResolution } from "./render";
 import { meshFromImage, meshFromText, MESH_MODEL, TEXT_MESH_MODEL } from "./mesh";
 import { startVideoJob, getVideoJob, listVideos, VIDEO_MODEL } from "./video";
 import { eraseFurniture } from "./erase";
@@ -55,6 +55,7 @@ app.post("/api/render", async (req, res) => {
       photoEmpty: typeof b.photoEmpty === "string" ? b.photoEmpty : undefined,
       partial: Array.isArray(b.partial) ? b.partial.map(String).slice(0, 10) : undefined,
       aspect: typeof b.aspect === "string" ? b.aspect : undefined,
+      resolution: pickResolution(b.resolution),
       crops: Array.isArray(b.crops) ? b.crops.filter((c: { label?: unknown; image?: unknown }) => typeof c?.label === "string" && typeof c?.image === "string") : undefined,
       order: b.order === "mockup-first" ? "mockup-first" : b.order === "photo-first" ? "photo-first" : undefined,
       model: typeof b.model === "string" ? b.model : undefined,

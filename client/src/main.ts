@@ -164,11 +164,11 @@ const panel = mountPanel(panelEl, {
       const job = await api.videoStatus(jobId);
       const elapsed = Math.round((Date.now() - t0) / 1000);
       onProgress(`Walkthrough: ${job.step} of ${clipCount} clips · ${Math.floor(elapsed / 60)}:${String(elapsed % 60).padStart(2, "0")}`);
-      if (job.status === "done" && job.url) { store.addVideo({ url: job.url, layout, at: Date.now(), source: sourceUrl, costUsd: job.costUsd }); return; }
+      if (job.status === "done" && job.url) { store.addVideo({ url: job.url, master: job.master, layout, at: Date.now(), source: sourceUrl, costUsd: job.costUsd }); return; }
       if (job.status === "error") throw new Error(job.error ?? "video job failed");
     }
   },
-  async render(style, model) {
+  async render(style, model, resolution) {
     const { photo } = store.project;
     if (!photo) throw new Error("upload and analyze a photo first");
     const shot = await snapshotForRender();
@@ -188,7 +188,7 @@ const panel = mountPanel(panelEl, {
     const cropsForRender = crops.filter((c) => !hidden.some((h) => h.label === c.label));
     const partial = framing.filter((f) => f.coverage >= 0.15 && f.coverage < 0.7).map((f) => `${f.label} (${Math.round(f.coverage * 100)}% in frame)`);
     const img = await loadImage(photo);
-    const res = await api.renderLayout({ photo, snapshot: shot, scene: sceneForRender, detected: store.project.detected, photoEmpty: store.project.photoEmpty, crops: cropsForRender, partial, aspect: nearestAspect(img.naturalWidth / img.naturalHeight), lightsOn, lightsOff, style: style || undefined, layout: layoutName, model });
+    const res = await api.renderLayout({ photo, snapshot: shot, scene: sceneForRender, detected: store.project.detected, photoEmpty: store.project.photoEmpty, crops: cropsForRender, partial, aspect: nearestAspect(img.naturalWidth / img.naturalHeight), resolution, lightsOn, lightsOff, style: style || undefined, layout: layoutName, model });
     store.addRender({ url: res.url, layout: layoutName, at: Date.now(), prompt: res.prompt });
   },
   async meshAll() {

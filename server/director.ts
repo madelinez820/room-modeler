@@ -16,7 +16,8 @@ const CloseUp = z.object({
 export const ShotPlanSchema = z.object({
   mood: z.string().describe("3-6 words, e.g. 'warm golden-hour calm'"),
   opener: z.string().describe("camera move for the 5 s wide opening shot"),
-  closeups: z.array(CloseUp).min(2).max(4),
+  // The structured-output schema does not enforce array bounds reliably; extra close-ups are trimmed in code.
+  closeups: z.array(CloseUp).min(1),
   reveal: z.string().describe("camera move for the final 5 s pull-back reveal that ends on the wide frame"),
 });
 export type ShotPlan = z.infer<typeof ShotPlanSchema>;

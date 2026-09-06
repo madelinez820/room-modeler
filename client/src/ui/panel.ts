@@ -6,7 +6,7 @@ import { listVideos } from "../api";
 
 export interface PanelActions {
   analyze(): Promise<void>;
-  render(style: string, model?: string): Promise<void>;
+  render(style: string, model?: string, resolution?: "1K" | "2K" | "4K"): Promise<void>;
   meshAll(): Promise<void>;
   addFromText(prompt: string, category: Category, label: string): Promise<void>;
   addFromPhoto(file: File, category: Category, label: string): Promise<void>;
@@ -71,7 +71,7 @@ export function mountPanel(el: HTMLElement, actions: PanelActions) {
     file.addEventListener("change", async () => {
       const f = file.files?.[0];
       if (!f) return;
-      const dataUrl = await downscaleImage(f, 1600);
+      const dataUrl = await downscaleImage(f, 2400);
       store.setPhoto(dataUrl, hintInput.value);
     });
     return h("section", {},
@@ -232,6 +232,7 @@ export function mountPanel(el: HTMLElement, actions: PanelActions) {
   let renderModel = "";
   function renderSection() {
     const style = h("input", { type: "text", placeholder: "optional style note, e.g. evening, warm lamps" });
+    const res = h("select", { title: "render output size" }, h("option", { value: "1K" }, "1K"), h("option", { value: "2K", selected: true }, "2K"), h("option", { value: "4K" }, "4K"));
     const model = h("select", {}, ...RENDER_MODELS.map(([v, l]) => h("option", { value: v }, l)));
     model.value = renderModel;
     model.addEventListener("change", () => { renderModel = model.value; });
@@ -243,13 +244,13 @@ export function mountPanel(el: HTMLElement, actions: PanelActions) {
         : "Renders are framed like your photo. Texture the room first for the more reliable placement mode."),
       h("div", { class: "row" }, style),
       h("div", { class: "row" }, h("label", {}, "model"), model),
-      h("div", { class: "row" }, h("button", { class: "primary", disabled: busy || !store.project.photo, onclick: () => run("Render", () => actions.render(style.value, renderModel || undefined)) }, "Render this layout")),
+      h("div", { class: "row" }, res, h("button", { class: "primary", disabled: busy || !store.project.photo, onclick: () => run("Render", () => actions.render(style.value, renderModel || undefined, res.value as "1K" | "2K" | "4K")) }, "Render this layout")),
       renders.length ? h("div", { class: "gallery" }, ...renders.map((r) => h("img", { src: r.url, title: `${r.layout} · ${new Date(r.at).toLocaleString()}`, onclick: () => window.open(r.url, "_blank") }))) : null,
     );
   }
 
   let videoSource: string | null = null;
-  let serverVideos: { url: string; at: number; layout: string; source?: string }[] = [];
+  let serverVideos: { url: string; master?: string; at: number; layout: string; source?: string }[] = [];
   listVideos().then((v) => { serverVideos = v; render(); }).catch(() => { /* server offline */ });
   function videoSection() {
     const renders = store.project.renders;
@@ -279,7 +280,7 @@ export function mountPanel(el: HTMLElement, actions: PanelActions) {
       h("div", { class: "row small" }, h("label", {}, topaz, " Topaz 4K / 48 fps finish (+$1): crisper edges, but can streak soft textures")),
       ...videos.slice(0, 3).map((v) => h("div", {},
         h("video", { src: v.url, controls: true, playsinline: true, style: "width:100%;border-radius:4px;border:1px solid var(--line);margin-top:6px" }),
-        h("div", { class: "row small muted" }, h("span", { style: "flex:1" }, `${v.layout} · ${new Date(v.at).toLocaleString()}`), h("a", { href: v.url, target: "_blank" }, "open")),
+        h("div", { class: "row small muted" }, h("span", { style: "flex:1" }, `${v.layout} · ${new Date(v.at).toLocaleString()}`), h("a", { href: v.url, target: "_blank", download: "" }, "download 1080p"), v.master && v.master !== v.url ? h("a", { href: v.master, target: "_blank" }, "master") : null),
       )),
     );
   }

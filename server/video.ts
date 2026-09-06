@@ -30,7 +30,9 @@ async function expandToWidescreen(hero: Buffer, mime: string, dir: string): Prom
   if (fs.existsSync(cached)) return { buffer: fs.readFileSync(cached), mime: "image/jpeg" };
 
   const { width, height } = await probeImage(path.join(dir, "hero.jpg"));
-  const canvasW = 1920, canvasH = 1080;
+  // A 2K/4K render keeps real pixels: expand on a 4K canvas instead of 1080p + synthetic upscale.
+  const big = Math.max(width, height) >= 1900;
+  const canvasW = big ? 3840 : 1920, canvasH = big ? 2160 : 1080;
   const scale = canvasH / height;
   const w = Math.round(width * scale), h = canvasH;
   if (w >= canvasW - 8) return { buffer: hero, mime }; // already wide enough
@@ -66,6 +68,8 @@ async function auraUpscale(buffer: Buffer, label: string): Promise<Buffer> {
 async function widescreen4k(wide1080: Buffer, dir: string): Promise<string> {
   const cacheDir = path.join(DATA_DIR, "expanded");
   const cached = path.join(cacheDir, `${sha256(wide1080)}-4k.jpg`);
+  const { width: ww } = await probeImage(path.join(dir, "hero-wide.jpg"));
+  if (ww >= 3800 && !fs.existsSync(cached)) fs.copyFileSync(path.join(dir, "hero-wide.jpg"), cached); // expanded at 4K already
   if (!fs.existsSync(cached)) {
     const up = path.join(dir, "hero-wide-up.png");
     fs.writeFileSync(up, await auraUpscale(wide1080, "wide"));
@@ -84,16 +88,17 @@ async function probeImage(file: string): Promise<{ width: number; height: number
 }
 
 /** List finished walkthroughs on disk (so they survive a cleared browser project). */
-export function listVideos(): { url: string; at: number; layout: string; costUsd?: number }[] {
+export function listVideos(): { url: string; master: string; at: number; layout: string; costUsd?: number }[] {
   const root = path.join(DATA_DIR, "videos");
   if (!fs.existsSync(root)) return [];
   return fs.readdirSync(root)
-    .map((id) => ({ id, file: path.join(root, id, "walkthrough.mp4"), shots: path.join(root, id, "shots.json") }))
+    .map((id) => ({ id, file: path.join(root, id, "walkthrough.mp4"), social: path.join(root, id, "walkthrough-social.mp4"), shots: path.join(root, id, "shots.json") }))
     .filter((v) => fs.existsSync(v.file))
     .map((v) => {
       let layout = "unknown", costUsd: number | undefined;
       try { const j = JSON.parse(fs.readFileSync(v.shots, "utf8")); layout = j.layout ?? layout; costUsd = j.costUsd; } catch { /* no shots.json */ }
-      return { url: `/data/videos/${v.id}/walkthrough.mp4`, at: fs.statSync(v.file).mtimeMs, layout, costUsd };
+      const hasSocial = fs.existsSync(v.social);
+      return { url: `/data/videos/${v.id}/${hasSocial ? "walkthrough-social.mp4" : "walkthrough.mp4"}`, master: `/data/videos/${v.id}/walkthrough.mp4`, at: fs.statSync(v.file).mtimeMs, layout, costUsd };
     })
     .sort((a, b) => b.at - a.at);
 }
@@ -105,7 +110,8 @@ export interface VideoJob {
   clipIndex: number;
   clipCount: number;
   clips: string[];
-  url?: string;
+  url?: string;      // the deliverable: sharpened 1080p social cut
+  master?: string;   // the full-resolution master (4K when Topaz ran)
   error?: string;
   costUsd: number;
   startedAt: number;
@@ -234,11 +240,13 @@ async function runJob(job: VideoJob, imageDataUrl: string, clipCount: number, la
     console.warn("[video] Topaz pass failed, keeping the 1080p cut:", err instanceof Error ? err.message : err);
     fs.copyFileSync(master24, outPath);
   }
-  job.step = "encoding copies";
-  await exec(FFMPEG, ["-y", "-v", "error", "-i", outPath, "-vf", "scale=1920:-2:flags=lanczos", "-c:v", "libx264", "-crf", "18", "-preset", "medium", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-an", path.join(dir, "walkthrough-1080p.mp4")]);
-  await exec(FFMPEG, ["-y", "-v", "error", "-i", outPath, "-vf", "scale=1280:-2:flags=lanczos", "-c:v", "libx264", "-crf", "21", "-preset", "medium", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-an", path.join(dir, "walkthrough-720p.mp4")]);
+  job.step = "encoding social cut";
+  const social = path.join(dir, "walkthrough-social.mp4");
+  await socialCut(outPath, social);
+  await exec(FFMPEG, ["-y", "-v", "error", "-i", social, "-vf", "scale=1280:-2:flags=lanczos", "-c:v", "libx264", "-crf", "21", "-preset", "medium", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-an", path.join(dir, "walkthrough-720p.mp4")]);
   fs.writeFileSync(path.join(dir, "shots.json"), JSON.stringify({ model: VIDEO_MODEL, layout, plan, shots: shots.map((s) => ({ label: s.label, prompt: s.prompt })), prefix: PREFIX, negative: NEGATIVE, costUsd: job.costUsd }, null, 2));
-  job.url = `/data/${sub}/walkthrough.mp4`;
+  job.url = `/data/${sub}/walkthrough-social.mp4`;
+  job.master = `/data/${sub}/walkthrough.mp4`;
   job.status = "done";
   job.step = "done";
   job.finishedAt = Date.now();
@@ -250,6 +258,16 @@ async function probe(file: string): Promise<{ width: number; height: number; dur
   const j = JSON.parse(stdout) as { streams: { width: number; height: number }[]; format: { duration: string } };
   const s = j.streams[0]!;
   return { width: s.width, height: s.height, duration: parseFloat(j.format.duration) };
+}
+
+/**
+ * The deliverable: 1080p, high-bitrate, crisp. Supersamples when the source is larger than 1080p,
+ * light temporal denoise, contrast-adaptive sharpening plus a fine unsharp pass, a touch of contrast.
+ */
+export async function socialCut(inPath: string, outPath: string): Promise<void> {
+  const { width } = await probe(inPath);
+  const vf = `${width > 1920 ? "scale=1920:1080:flags=lanczos+accurate_rnd," : ""}hqdn3d=0.8:0.6:2:2,cas=strength=0.65,unsharp=5:5:0.45:3:3:0,eq=contrast=1.04:saturation=1.03`;
+  await exec(FFMPEG, ["-y", "-v", "error", "-i", inPath, "-vf", vf, "-c:v", "libx264", "-crf", "20", "-preset", "slow", "-profile:v", "high", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-an", outPath]);
 }
 
 /** Crossfade the clips into one graded, web-friendly mp4. Cinematic adds the film treatment. */

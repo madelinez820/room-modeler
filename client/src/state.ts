@@ -2,7 +2,7 @@ import { SceneSchema, type Scene, type Furniture } from "../../shared/scene";
 
 export interface Layout { name: string; scene: Scene; savedAt: number }
 export interface RenderEntry { url: string; layout: string; at: number; prompt?: string }
-export interface VideoEntry { url: string; layout: string; at: number; source: string; costUsd?: number }
+export interface VideoEntry { url: string; master?: string; layout: string; at: number; source: string; costUsd?: number }
 export interface Project {
   photo?: string;          // JPEG data URL, downscaled
   photoEmpty?: string;     // the photo with furniture erased (for shell textures)

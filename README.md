@@ -9,6 +9,20 @@ photo ──► Claude Fable 5.1 ──► scene.json ──► Three.js editor 
                                                 add items
 ```
 
+## Result
+
+One photo of a room → its furniture is detected and movable → a photoreal render of the new layout → a Claude-directed 30-second walkthrough.
+
+![photo → 3D mockup → render](docs/pipeline.jpg)
+
+*Left: the photo. Middle: the reconstructed room in the editor, armchair and pouf moved to the right, lamp and basket to the left. Right: the 4K render of that layout.*
+
+https://github.com/madelinez820/room-modeler/raw/main/docs/walkthrough-720p.mp4
+
+![walkthrough contact sheet](docs/walkthrough-contact.jpg)
+
+*The walkthrough, every 2.5 s: opener → lamp and basket → pampas → rattan mirrors → armchair and macramé → reveal. Six Kling clips from the render, directed by Claude, graded and sharpened with ffmpeg, Topaz 4K finish. About $3.50 and 20 minutes per video.*
+
 ## Run
 
 ```bash
@@ -31,7 +45,7 @@ Restart `npm run dev` after editing `.env` (it is read once at startup). Without
 
 ## Walkthrough video
 
-Under **Walkthrough video**, pick one of your renders and click **Make walkthrough**. The server chains four image-to-video clips (Kling 2.6 Pro on fal, audio off): each clip starts on the previous clip's last frame and the final clip ends back on the render, so the camera pushes in, pans to the window, glides past the wall and pulls back to where it started. Clips are crossfaded, graded and encoded with ffmpeg (`data/videos/<job>/walkthrough.mp4`, with `shots.json` beside it). 20 s ≈ $1.40, 40 s ≈ $2.80; a job takes 4–8 minutes and the panel shows clip progress. Requires `ffmpeg`/`ffprobe` on PATH.
+Under **Walkthrough video**, pick one of your renders and click **Make walkthrough**. The server chains four image-to-video clips (Kling 2.6 Pro on fal, audio off): each clip starts on the previous clip's last frame and the final clip ends back on the render, so the camera pushes in, pans to the window, glides past the wall and pulls back to where it started. Clips are crossfaded, graded and encoded with ffmpeg; the deliverable is `walkthrough-social.mp4` — a crisp 1080p high-bitrate cut (supersampled from the 4K master when Topaz ran, denoised, contrast-adaptive sharpened) ready to post, with the full-resolution master kept beside it (`data/videos/<job>/walkthrough.mp4`, with `shots.json` beside it). 20 s ≈ $1.40, 40 s ≈ $2.80; a job takes 4–8 minutes and the panel shows clip progress. Requires `ffmpeg`/`ffprobe` on PATH.
 
 ## Config (`.env`)
 

@@ -72,3 +72,9 @@ Phase 3 review: image-to-video from the placement still works and keeps the room
 - [x] P3.7 4K path: AuraSR the 16:9 still to 3840×2160 before cropping close-ups; frame-mix blur + grain removed; Topaz 2×/48 fps made optional (off by default) after a 1:1 comparison showed streaky brick/fabric texture. Job mtora582-mwlo8: $3.24, 28 min. Best output = 1080p 24 fps cut from the 4K crops.
 
 - [x] P3.8 full flow on a second photo (open-plan living room, Unsplash): analyze $0.26 (camera fit 0.108→0.020), erase, renders — first two came out portrait → fixed by pinning aspect_ratio to the photo's ratio (was "auto"); alt layout "sofa floated" rendered faithfully (model mis-oriented the partition; watermark propagates). Video A no-Topaz $2.24/37 min, video B Topaz $3.24/42 min. On soft fabrics Topaz is a modest gain (no streaking), unlike brick.
+
+- [x] P3.9 blur root cause: renders were 1K (1008 px) then expanded at 1080p + AuraSR. Now: per-render resolution select (default 2K, 4K for video sources), upload cap 2400 px, Bria expand on a 3840×2160 canvas for ≥1900 px renders (no synthetic upscale), director accepts any close-up count (trimmed). Boho living room: 4K renders $0.30 each, video $2.24/10.5 min — visibly sharper than the bedroom cut.
+
+- [x] P3.10 boho room Topaz variant (job mtq7lun0-r37ks, $3.24, 17 min): clean on plaster/fabric/pampas, no streaking; comparison confounded by fresh clips (different director plan). A like-for-like test would be Topaz on the existing 24 fps master ($1) — not run.
+
+- [x] P3.11 social cut is the pipeline deliverable: walkthrough-social.mp4 (1080p, lanczos supersample from 4K when present, hqdn3d + cas + unsharp, crf 20 slow, high profile); job.url points to it, job.master to the full-res file; panel shows "download 1080p" + "master".

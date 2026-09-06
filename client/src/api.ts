@@ -22,6 +22,7 @@ export interface RenderRequest {
   crops?: { label: string; image: string }[];       // appearance references cut from the original photo
   partial?: string[];                               // items only partly inside the photo frame
   aspect?: string;                                  // "3:2", "16:9", … matching the photo
+  resolution?: "1K" | "2K" | "4K";                  // render output size
   lightsOn: string[]; lightsOff: string[]; style?: string; layout: string;
   order?: "photo-first" | "mockup-first";
   model?: string;
@@ -55,7 +56,7 @@ export async function eraseFurniture(photoDataUrl: string, maskDataUrl: string, 
 
 export interface VideoJob {
   id: string; status: "queued" | "running" | "done" | "error"; step: string;
-  clipIndex: number; clipCount: number; clips: string[]; url?: string; error?: string; costUsd: number; startedAt: number; finishedAt?: number;
+  clipIndex: number; clipCount: number; clips: string[]; url?: string; master?: string; error?: string; costUsd: number; startedAt: number; finishedAt?: number;
 }
 
 /** Start a chained image-to-video walkthrough from a render (data URL). */
@@ -81,7 +82,7 @@ export async function urlToDataUrl(url: string): Promise<string> {
   });
 }
 
-export async function listVideos(): Promise<{ url: string; at: number; layout: string; costUsd?: number }[]> {
+export async function listVideos(): Promise<{ url: string; master?: string; at: number; layout: string; costUsd?: number }[]> {
   const res = await check(await fetch("/api/videos"));
   return res.json();
 }

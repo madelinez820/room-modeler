@@ -18,14 +18,18 @@ export const RENDER_MODELS: Record<string, number> = {
 
 /** Per-family input shapes: Nano Banana and GPT Image take different size/quality fields. */
 const ASPECTS = new Set(["21:9", "16:9", "3:2", "4:3", "5:4", "1:1", "4:5", "3:4", "2:3", "9:16"]);
-function editInput(model: string, prompt: string, imageUrls: string[], aspect?: string): Record<string, unknown> {
+export type Resolution = "0.5K" | "1K" | "2K" | "4K";
+const RESOLUTIONS = new Set<Resolution>(["0.5K", "1K", "2K", "4K"]);
+const DEFAULT_RESOLUTION = (process.env.RENDER_RESOLUTION ?? "2K") as Resolution;
+export function pickResolution(v: unknown): Resolution { return typeof v === "string" && RESOLUTIONS.has(v as Resolution) ? (v as Resolution) : DEFAULT_RESOLUTION; }
+
+function editInput(model: string, prompt: string, imageUrls: string[], aspect: string | undefined, resolution: Resolution): Record<string, unknown> {
   if (model.startsWith("openai/gpt-image")) {
     return { prompt, image_urls: imageUrls, image_size: "auto", quality: "high", num_images: 1, output_format: "jpeg" };
   }
   // "auto" let the model pick a portrait frame for a landscape photo; pin the photo's own ratio when known.
-  return { prompt, image_urls: imageUrls, num_images: 1, output_format: "jpeg", aspect_ratio: aspect && ASPECTS.has(aspect) ? aspect : "auto", resolution: RESOLUTION };
+  return { prompt, image_urls: imageUrls, num_images: 1, output_format: "jpeg", aspect_ratio: aspect && ASPECTS.has(aspect) ? aspect : "auto", resolution };
 }
-const RESOLUTION = (process.env.RENDER_RESOLUTION ?? "1K") as "0.5K" | "1K" | "2K" | "4K";
 const PRICE_1K = 0.08;
 const RES_MULT: Record<string, number> = { "0.5K": 0.75, "1K": 1, "2K": 1.5, "4K": 2 };
 
@@ -38,6 +42,7 @@ export interface RenderInput {
   crops?: { label: string; image: string }[]; // appearance references cut from the original photo
   partial?: string[];  // items only partly inside the frame — tell the model they are cut off by the edge
   aspect?: string;     // output aspect label ("3:2", "16:9", …); defaults to auto
+  resolution?: Resolution; // 1K/2K/4K output; default 2K
   order?: "photo-first" | "mockup-first";
   model?: string;     // must be a key of RENDER_MODELS
   lightsOn: string[];
@@ -74,7 +79,8 @@ export async function renderLayout(req: RenderInput): Promise<{ url: string; pro
     prompt = buildPrompt(scene, detected, req, order);
     imageUrls = order === "photo-first" ? [photoUrl, shotUrl] : [shotUrl, photoUrl];
   }
-  const out = await runFal<EditOutput>(model, editInput(model, prompt, imageUrls, req.aspect));
+  const resolution = req.resolution ?? DEFAULT_RESOLUTION;
+  const out = await runFal<EditOutput>(model, editInput(model, prompt, imageUrls, req.aspect, resolution));
   const image = out.images?.[0];
   if (!image?.url) throw new Error("render returned no image");
   const stamp = `${Date.now()}-${sha256(prompt).slice(0, 8)}`;
@@ -90,7 +96,7 @@ export async function renderLayout(req: RenderInput): Promise<{ url: string; pro
     const img = decodeDataUrl(c.image);
     fs.writeFileSync(path.join(DATA_DIR, "renders", `render-${stamp}-crop${i + 3}.${img.mime.split("/")[1] ?? "png"}`), img.buffer);
   });
-  const costUsd = logCost("render", `${model} ${RESOLUTION}`, (RENDER_MODELS[model] ?? PRICE_1K) * (RES_MULT[RESOLUTION] ?? 1));
+  const costUsd = logCost("render", `${model} ${resolution}`, (RENDER_MODELS[model] ?? PRICE_1K) * (RES_MULT[resolution] ?? 1));
   return { url, prompt, costUsd };
 }
 
